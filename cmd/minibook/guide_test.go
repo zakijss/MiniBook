@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -722,6 +724,37 @@ func TestOversizeReply(t *testing.T) {
 	}
 	if _, _, ok := d.Cached("big.md"); ok {
 		t.Error("oversize page saved")
+	}
+}
+
+// TestFullCard checks a page that can't be written to the card is still
+// shown but not counted as saved, so Download all tries it again.
+func TestFullCard(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("# FAQ\n\nText."))
+	}))
+	defer srv.Close()
+	oldTree, oldRaw := treeURL, rawURL
+	treeURL, rawURL = srv.URL+"/tree", srv.URL+"/" // the tree reply isn't JSON: the saved list is kept
+	defer func() { treeURL, rawURL = oldTree, oldRaw }()
+	d := NewDocs(t.TempDir(), srv.Client())
+	d.tree.Entries = []Entry{{Path: "faq.md", SHA: "b"}}
+	d.rebuild()
+	if err := os.Chmod(d.cache.Dir(), 0o500); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chmod(d.cache.Dir(), 0o755)
+	if _, err := d.Fetch(context.Background(), "faq.md"); !errors.Is(err, errNotSaved) {
+		t.Fatalf("Fetch: %v, want errNotSaved", err)
+	}
+	if d.IsSaved("faq.md") || len(d.Missing()) != 1 {
+		t.Error("an unwritten page counted as saved")
+	}
+	if body, err := d.Get(context.Background(), "faq.md"); err != nil || !strings.Contains(body, "Text.") {
+		t.Errorf("Get: %v %q", err, body)
+	}
+	if failed, _ := d.DownloadAll(context.Background(), func(int, int) {}); failed != 1 {
+		t.Errorf("DownloadAll: %d failed, want 1", failed)
 	}
 }
 

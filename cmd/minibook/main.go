@@ -13,6 +13,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -24,11 +25,27 @@ import (
 )
 
 // State is what MiniBook remembers between runs: the page last read, where
-// each page was scrolled to, and the bookmarks, oldest first.
+// each page was scrolled to, the bookmarks, oldest first, and the pages
+// read lately, newest first.
 type State struct {
-	Last  string         `json:"last"`
-	Tops  map[string]int `json:"tops"`
-	Marks []Mark         `json:"marks,omitempty"`
+	Last   string         `json:"last"`
+	Tops   map[string]int `json:"tops"`
+	Marks  []Mark         `json:"marks,omitempty"`
+	Recent []string       `json:"recent,omitempty"`
+}
+
+// maxRecent is how many pages Recently read lists.
+const maxRecent = 12
+
+// pushRecent puts p first in the recent pages, once.
+func pushRecent(list []string, p string) []string {
+	out := []string{p}
+	for _, q := range list {
+		if q != p && len(out) < maxRecent {
+			out = append(out, q)
+		}
+	}
+	return out
 }
 
 // Mark is a bookmark: a page, and the line it was made on.
@@ -135,11 +152,11 @@ func (a *app) loadState() {
 }
 
 func (a *app) saveState() {
-	for k := range a.st.Tops { // keep it small
+	for k := range a.st.Tops { // keep it small, and the recent pages' places
 		if len(a.st.Tops) <= 64 {
 			break
 		}
-		if k != a.st.Last {
+		if k != a.st.Last && !slices.Contains(a.st.Recent, k) {
 			delete(a.st.Tops, k)
 		}
 	}
@@ -158,6 +175,10 @@ func (a *app) keepPlace(p string, top int) {
 	if a.st.Last != p || a.st.Tops[p] != top {
 		a.st.Last = p
 		a.st.Tops[p] = top
+		a.dirty = true
+	}
+	if len(a.st.Recent) == 0 || a.st.Recent[0] != p {
+		a.st.Recent = pushRecent(a.st.Recent, p)
 		a.dirty = true
 	}
 	if a.dirty && time.Since(a.savedAt) > 20*time.Second {
@@ -260,6 +281,14 @@ func (a *app) home() {
 		if a.st.Last != "" && a.d.sha(a.st.Last) != "" {
 			items = append(items, ui.Item{Label: "Continue reading", Sub: sanitize(ui.Small, a.d.Title(a.st.Last)), Chevron: true})
 			acts = append(acts, func() { a.read(a.st.Last, "") })
+		}
+		if recent := a.recentPages(); len(recent) > 1 { // one is Continue reading
+			items = append(items, ui.Item{Label: "Recently read", Sub: fmt.Sprintf("%d pages", len(recent)), Chevron: true})
+			acts = append(acts, func() {
+				if p, ok := a.recent(); ok {
+					a.read(p, "")
+				}
+			})
 		}
 		if n := len(a.st.Marks); n > 0 {
 			sub := fmt.Sprintf("%d pages", n)
@@ -828,6 +857,38 @@ func (a *app) bookmarks(pg *Page, top int) (Mark, bool) {
 	return Mark{}, false
 }
 
+// ---- recently read ----
+
+// recentPages is the pages read lately that are still in the docs, newest
+// first.
+func (a *app) recentPages() []string {
+	var out []string
+	for _, p := range a.st.Recent {
+		if a.d.sha(p) != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// recent lists the pages read lately and returns the one chosen; it opens
+// where it was left.
+func (a *app) recent() (string, bool) {
+	ps := a.recentPages()
+	if len(ps) == 0 {
+		return "", false
+	}
+	items := make([]ui.Item, len(ps))
+	for i, p := range ps {
+		items[i] = ui.Item{Label: sanitize(ui.Heading, a.d.Title(p)), Sub: sanitize(ui.Small, firstOf(a.d.Breadcrumb(p), "Onion OS documentation")), Chevron: true}
+	}
+	i, ok := a.scr.Choose(a.input, "Recently read", items)
+	if !ok {
+		return "", false
+	}
+	return ps[i], true
+}
+
 // ---- search ----
 
 func (a *app) search() (string, string, bool) {
@@ -928,7 +989,7 @@ func (a *app) downloadAll() {
 			case err != nil && failed == 0:
 				a.scr.Notice(a.input, "Couldn't download", tnet.Explain(err).Error())
 			case failed > 0:
-				a.scr.Notice(a.input, "Some pages failed", fmt.Sprintf("%d couldn't be downloaded (%s). %d of %d pages are saved: try again later for the rest.", failed, tnet.Explain(err).Error(), saved, all))
+				a.scr.Notice(a.input, "Some pages failed", fmt.Sprintf("%d couldn't be saved (%s). %d of %d pages are saved: try again later for the rest.", failed, tnet.Explain(err).Error(), saved, all))
 			case t == 0:
 				a.scr.Notice(a.input, "Up to date", fmt.Sprintf("All %d pages are already on the card.", all))
 			default:

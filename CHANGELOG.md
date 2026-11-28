@@ -6,6 +6,18 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Recently read** on Home lists the last 12 pages you read, newest first, and opens each where you left it.
+
+### Changed
+
+- Built with MiniDeck 1.3.1, with newer root certificates.
+
+### Fixed
+
+- A page that downloaded but couldn't be written to a full card was counted as saved, so Download all for offline said every page was on the card and never tried it again. It now counts as not saved, and Download all says how many couldn't be saved.
+
 ## [1.2.0] - 2026-11-19
 
 ### Added

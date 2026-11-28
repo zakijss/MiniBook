@@ -339,6 +339,10 @@ func escapePath(p string) string {
 	return strings.Join(parts, "/")
 }
 
+// errNotSaved is Fetch's error when a page downloaded but couldn't be
+// written to the card; the body it returns can still be read.
+var errNotSaved = errors.New("the card is full or can't be written")
+
 // Fetch downloads a page, saves it and notes its title.
 func (d *Docs) Fetch(ctx context.Context, p string) (string, error) {
 	b, _, err := d.get(ctx, rawURL+escapePath(p), "")
@@ -348,7 +352,13 @@ func (d *Docs) Fetch(ctx context.Context, p string) (string, error) {
 	}
 	body := strings.ReplaceAll(string(b), "\r\n", "\n")
 	sha := d.sha(p)
-	d.cache.Put(cacheKey(p), []byte(sha+"\n"+body))
+	data := []byte(sha + "\n" + body)
+	d.cache.Put(cacheKey(p), data)
+	// Put is best effort: on a full card nothing (or an older copy) is
+	// there, and meta.json must not say this version is saved
+	if got, ok := d.cache.Get(cacheKey(p)); !ok || string(got) != string(data) {
+		return body, errNotSaved
+	}
 	d.learn(p, body, sha)
 	return body, nil
 }
@@ -391,7 +401,7 @@ func (d *Docs) Get(ctx context.Context, p string) (string, error) {
 		return body, nil
 	}
 	nb, err := d.Fetch(ctx, p)
-	if err == nil {
+	if err == nil || errors.Is(err, errNotSaved) {
 		d.SaveMeta()
 		return nb, nil
 	}

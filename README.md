@@ -9,7 +9,7 @@
 The [Onion OS documentation](https://github.com/OnionUI/Onion) on the Miyoo Mini Plus itself, readable without Wi-Fi. Part of [MiniDeck](https://github.com/zakijss/MiniDeck).
 
 - Every page you open is saved on the card; **Download all for offline** saves the rest.
-- Remembers the page you were reading and your place on each page.
+- Remembers the page you were reading, your place on each page, and the pages you read lately.
 
 <p align="center"><img src="docs/desk.jpg" alt="From above: a grey Miyoo Mini Plus showing MiniBook's settings and a white one open at the FAQ, on a light wooden desk beside a pair of spectacles" width="100%"></p>
 
@@ -24,6 +24,7 @@ Needs a Miyoo Mini Plus on Onion OS 4.4, with Wi-Fi. Other devices and firmwares
 - **X** on a page lists its sections and jumps to one. **L1**/**R1** turn a screenful, **L2**/**R2** jump to the top or bottom of a page or a list.
 - **Y** searches page titles, and the text of the saved pages.
 - **START** on a page bookmarks it where you are (or removes the bookmark) and lists your bookmarks. They are on Home too.
+- **Recently read** on Home lists the last pages you read, each opening where you left it.
 - **START** on Home opens Settings: start on the page you were reading, or clear the saved pages.
 
 ## Building
