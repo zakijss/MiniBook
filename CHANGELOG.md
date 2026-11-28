@@ -12,7 +12,7 @@ All notable changes are listed here. The format follows
 
 ### Changed
 
-- Built with MiniDeck 1.3.1, with newer root certificates.
+- Built with MiniDeck 1.3.2, with newer root certificates.
 
 ### Fixed
 
