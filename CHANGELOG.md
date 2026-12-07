@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-07
+
 ### Fixed
 
 - An HTTPS error caused by the device's clock being behind now says so, with the date the device thinks it is and how to set the clock (MiniDeck 1.3.3).
@@ -78,7 +80,8 @@ All notable changes are listed here. The format follows
 
 - The first release: the Onion OS docs, saved for offline reading, with search, and Settings to start on the last page read and to clear the saved pages.
 
-[Unreleased]: https://github.com/zakijss/MiniBook/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/zakijss/MiniBook/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/zakijss/MiniBook/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/zakijss/MiniBook/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/zakijss/MiniBook/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/zakijss/MiniBook/compare/v1.1.0...v1.1.1
