@@ -23,7 +23,7 @@ Needs a Miyoo Mini Plus on Onion OS 4.4, with Wi-Fi. Other devices and firmwares
 ## Using it
 
 - **X** on a page lists its sections and jumps to one. **L1**/**R1** turn a screenful, **L2**/**R2** jump to the top or bottom of a page or a list.
-- **Y** searches page titles, and the text of the saved pages.
+- **Y** searches the titles of all pages, but the text only of pages saved on the card; the search box and the results say so while some pages aren't saved.
 - **START** on a page bookmarks it where you are (or removes the bookmark) and lists your bookmarks. They are on Home too.
 - **Recently read** on Home lists the last pages you read, each opening where you left it.
 - **START** on Home opens Settings: start on the page you were reading, or clear the saved pages.
