@@ -844,3 +844,20 @@ func TestDocsVersion(t *testing.T) {
 		}
 	}
 }
+
+// The search box and the results say when page text was only searched in
+// the saved pages.
+func TestSearchSaysSavedOnly(t *testing.T) {
+	if h := searchHint(12, 80); !strings.Contains(h, "only in pages saved on the card (12 of 80)") {
+		t.Errorf("hint %q", h)
+	}
+	if h := searchHint(80, 80); strings.Contains(h, "only") {
+		t.Errorf("all saved: %q", h)
+	}
+	if s := resultsSub(3, 12, 80, "wifi"); s != "3 results for “wifi” · text of saved pages only" {
+		t.Errorf("results %q", s)
+	}
+	if s := resultsSub(1, 80, 80, "wifi"); s != "1 result for “wifi”" {
+		t.Errorf("all saved: %q", s)
+	}
+}

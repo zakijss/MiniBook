@@ -900,9 +900,32 @@ func (a *app) recent() (string, bool) {
 
 // ---- search ----
 
+// searchHint is the line under the search box: page text is only searched
+// in the pages saved on the card.
+func searchHint(saved, total int) string {
+	if saved < total {
+		return fmt.Sprintf("All page titles; text only in pages saved on the card (%d of %d)", saved, total)
+	}
+	return "Page titles and text: every page is saved on the card"
+}
+
+// resultsSub is the results' subtitle; it says when the text of some
+// pages wasn't searched.
+func resultsSub(n, saved, total int, q string) string {
+	s := "1 result"
+	if n != 1 {
+		s = fmt.Sprintf("%d results", n)
+	}
+	s += " for “" + q + "”"
+	if saved < total {
+		s += " · text of saved pages only"
+	}
+	return s
+}
+
 func (a *app) search() (string, string, bool) {
 	analytics.Screen("Search")
-	q, ok := a.scr.Prompt(a.input, "Search", a.query, "Page titles, and the text of saved pages", false)
+	q, ok := a.scr.Prompt(a.input, "Search", a.query, searchHint(a.d.Saved()), false)
 	q = strings.TrimSpace(q)
 	if !ok || q == "" {
 		return "", "", false
@@ -930,11 +953,8 @@ func (a *app) search() (string, string, bool) {
 	l := ui.List{Items: items}
 	for {
 		s := a.scr
-		n := "1 result"
-		if len(hits) != 1 {
-			n = fmt.Sprintf("%d results", len(hits))
-		}
-		top := s.StaticFrame("Search", a.sub(n+" for “"+q+"”"), ui.Hint{Button: "A", Label: "Open"}, ui.Hint{Button: "B", Label: "Back"})
+		saved, total := a.d.Saved()
+		top := s.StaticFrame("Search", ui.Fit(ui.Small, a.sub(resultsSub(len(hits), saved, total, q)), ui.W-60), ui.Hint{Button: "A", Label: "Open"}, ui.Hint{Button: "B", Label: "Back"})
 		l.Draw(s, image.Rect(20, top, ui.W-26, ui.H-58))
 		s.Present()
 		ev, ok := a.next()
