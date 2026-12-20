@@ -57,6 +57,7 @@ const (
 	rowClear
 	rowLook
 	rowUsage
+	rowAbout
 )
 
 // settingsItems is the Settings list; saved and total count the pages on
@@ -75,7 +76,9 @@ func settingsItems(s Settings, saved, total int, size int64) []ui.Item {
 	look.Value = rowLook
 	usage := ui.AnalyticsItem(appName)
 	usage.Value = rowUsage
-	return []ui.Item{start, wipe, look, usage}
+	about := ui.AboutItem(appName)
+	about.Value = rowAbout
+	return []ui.Item{start, wipe, about, look, usage}
 }
 
 // formatSize writes a size for Settings: "640 KB", "1.4 MB".
@@ -130,6 +133,10 @@ func (a *app) settings() {
 		case rowLook:
 			if ev.Button == ui.A {
 				a.look()
+			}
+		case rowAbout:
+			if ev.Button == ui.A {
+				s.About(a.input, appName)
 			}
 		case rowUsage:
 			if ev.Button == ui.A {

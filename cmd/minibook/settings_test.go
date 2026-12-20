@@ -117,7 +117,7 @@ func TestStartOpensSettings(t *testing.T) {
 		t.Errorf("%d pages still saved", saved)
 	}
 	items := settingsItems(a.cfg, 0, 2, 0)
-	if items[0].Detail != "Last page" || items[1].Sub != "No pages are on the card" || items[2].Label != "Appearance" {
+	if items[0].Detail != "Last page" || items[1].Sub != "No pages are on the card" || items[2].Label != "About" || items[3].Label != "Appearance" {
 		t.Errorf("rows: %+v", items)
 	}
 }
