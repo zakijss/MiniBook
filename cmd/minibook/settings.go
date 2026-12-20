@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/zakijss/minideck/analytics"
 	"github.com/zakijss/minideck/ui"
 )
 
@@ -55,6 +56,7 @@ const (
 	rowStart = iota + 1
 	rowClear
 	rowLook
+	rowUsage
 )
 
 // settingsItems is the Settings list; saved and total count the pages on
@@ -71,7 +73,9 @@ func settingsItems(s Settings, saved, total int, size int64) []ui.Item {
 	}
 	look := ui.AppearanceItem()
 	look.Value = rowLook
-	return []ui.Item{start, wipe, look}
+	usage := ui.AnalyticsItem(appName)
+	usage.Value = rowUsage
+	return []ui.Item{start, wipe, look, usage}
 }
 
 // formatSize writes a size for Settings: "640 KB", "1.4 MB".
@@ -85,6 +89,7 @@ func formatSize(n int64) string {
 // settings is the Settings screen: A, left and right change the start
 // page; A on Clear saved pages asks first, then deletes them.
 func (a *app) settings() {
+	analytics.Screen("Settings")
 	var l ui.List
 	for {
 		saved, total := a.d.Saved()
@@ -125,6 +130,10 @@ func (a *app) settings() {
 		case rowLook:
 			if ev.Button == ui.A {
 				a.look()
+			}
+		case rowUsage:
+			if ev.Button == ui.A {
+				s.Analytics(a.input, appName)
 			}
 		}
 	}

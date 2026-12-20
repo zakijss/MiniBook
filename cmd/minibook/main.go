@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/zakijss/minideck/analytics"
 	"github.com/zakijss/minideck/appdir"
 	"github.com/zakijss/minideck/tnet"
 	"github.com/zakijss/minideck/ui"
@@ -70,6 +71,9 @@ type app struct {
 	dirty      bool // the place moved since state.json was written
 }
 
+// appName is the app's name in usage data (see minideck/analytics).
+const appName = "MiniBook"
+
 func main() {
 	version.Flag("minibook")
 	version.Note("minibook")
@@ -78,12 +82,15 @@ func main() {
 		log.Fatal(err)
 	}
 	defer scr.Close()
+	analytics.Start(appName)
+	defer analytics.Close()
 	dir := appdir.Dir()
 	a := &app{scr: scr, input: ui.Input(), poke: make(chan struct{}, 1), dir: dir, viewH: 320, prefetched: map[string]bool{}}
 	a.d = NewDocs(dir, tnet.Client(20*time.Second))
 	a.d.Changed = a.redraw
 	a.loadState()
 	a.cfg = loadSettings(dir)
+	scr.AskAnalytics(a.input, appName)
 	go a.d.cache.Prune(32 << 20)
 	had := a.d.HasTree() // if so, refresh it in the background
 	for !a.d.HasTree() {
@@ -275,6 +282,7 @@ func (a *app) home() {
 	}
 	a.d.Prefetch(firsts)
 	for {
+		analytics.Screen("Home")
 		nav := a.d.Nav()
 		var items []ui.Item
 		var acts []func() // what A does on each row
@@ -510,6 +518,7 @@ func (a *app) read(p, find string) {
 	if pg == nil {
 		return
 	}
+	analytics.Screen("Page")
 	top := a.startTop(pg, find, "")
 	var back []loc // pages left by following a link
 	step := 3 * lineH(ui.Body)
@@ -892,6 +901,7 @@ func (a *app) recent() (string, bool) {
 // ---- search ----
 
 func (a *app) search() (string, string, bool) {
+	analytics.Screen("Search")
 	q, ok := a.scr.Prompt(a.input, "Search", a.query, "Page titles, and the text of saved pages", false)
 	q = strings.TrimSpace(q)
 	if !ok || q == "" {

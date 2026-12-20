@@ -27,6 +27,10 @@ Needs a Miyoo Mini Plus on Onion OS 4.4, with Wi-Fi. Other devices and firmwares
 - **Recently read** on Home lists the last pages you read, each opening where you left it.
 - **START** on Home opens Settings: start on the page you were reading, or clear the saved pages.
 
+## Privacy
+
+Usage data is off unless you turn it on: MiniBook asks once on first run, and **Settings > Usage data** changes it later. When on, it sends a random install ID (shared by the MiniDeck apps on the card), the app's name and version, the device model and Onion version, and which screens you open and for how long. It never sends which pages you read, what you search for or your bookmarks. The server takes your country from the request and does not store your IP address. The data passes through Cloudflare on its way to the developer's server.
+
 ## Building
 
 ```sh
