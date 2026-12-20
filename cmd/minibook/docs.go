@@ -13,6 +13,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -31,7 +32,46 @@ import (
 var (
 	treeURL = "https://api.github.com/repos/OnionUI/Onion/git/trees/main:website/docs?recursive=1"
 	rawURL  = "https://raw.githubusercontent.com/OnionUI/Onion/main/website/docs/"
+	// Older Onion releases keep their own docs in website/versioned_docs,
+	// listed in versions.json ("4.2", "4.1"...); the newest is website/docs.
+	versionsURL = "https://raw.githubusercontent.com/OnionUI/Onion/main/website/versions.json"
+	verTreeURL  = "https://api.github.com/repos/OnionUI/Onion/git/trees/main:website/versioned_docs/version-%s?recursive=1"
+	verRawURL   = "https://raw.githubusercontent.com/OnionUI/Onion/main/website/versioned_docs/version-%s/"
+	// onionVersion is the installed Onion's version ("4.2.3").
+	onionVersion = "/mnt/SDCARD/.tmp_update/onionVersion/version.txt"
 )
+
+// docsURLs are the file list's and the pages' addresses for the docs of
+// Onion ver ("" for the newest).
+func docsURLs(ver string) (tree, raw string) {
+	if ver == "" {
+		return treeURL, rawURL
+	}
+	return fmt.Sprintf(verTreeURL, ver), fmt.Sprintf(verRawURL, ver)
+}
+
+var reMinor = regexp.MustCompile(`^v?(\d+\.\d+)`)
+
+// wantVersion picks the docs for the installed Onion: its release ("4.2")
+// when the docs keep that one apart, "" (the newest) when they don't or
+// the installed version is unknown. If versions.json can't be read, the
+// docs in use (cur) stay.
+func (d *Docs) wantVersion(ctx context.Context, cur string) string {
+	b, err := os.ReadFile(onionVersion)
+	m := reMinor.FindStringSubmatch(strings.TrimSpace(string(b)))
+	if err != nil || m == nil {
+		return ""
+	}
+	b, _, err = d.get(ctx, versionsURL, "")
+	var vers []string
+	if err != nil || json.Unmarshal(b, &vers) != nil {
+		return cur
+	}
+	if slices.Contains(vers, m[1]) {
+		return m[1]
+	}
+	return ""
+}
 
 // Entry is a file in the docs folder; SHA is its git blob id, so a changed
 // page is noticed without downloading it.
@@ -43,6 +83,7 @@ type Entry struct {
 // Tree is the docs folder's file list as last fetched, with the ETag that
 // lets the next fetch cost nothing when it hasn't changed.
 type Tree struct {
+	Ver     string    `json:"ver,omitempty"` // the Onion release the docs are for; "" for the newest
 	ETag    string    `json:"etag"`
 	Fetched time.Time `json:"fetched"`
 	Entries []Entry   `json:"entries"`
@@ -275,12 +316,14 @@ func parseTree(b []byte) ([]Entry, error) {
 // against GitHub's limit), then any _category_.json that changed.
 func (d *Docs) RefreshTree(ctx context.Context) error {
 	d.mu.Lock()
-	etag := d.tree.ETag
-	if len(d.tree.Entries) == 0 {
+	etag, cur := d.tree.ETag, d.tree.Ver
+	d.mu.Unlock()
+	ver := d.wantVersion(ctx, cur)
+	if ver != cur || !d.HasTree() {
 		etag = ""
 	}
-	d.mu.Unlock()
-	b, newTag, err := d.get(ctx, treeURL, etag)
+	tu, _ := docsURLs(ver)
+	b, newTag, err := d.get(ctx, tu, etag)
 	d.setStatus(err)
 	if err != nil {
 		return err
@@ -294,6 +337,7 @@ func (d *Docs) RefreshTree(ctx context.Context) error {
 		}
 		d.tree.Entries = entries
 		d.tree.ETag = newTag
+		d.tree.Ver = ver
 	}
 	d.tree.Fetched = time.Now()
 	d.rebuild()
@@ -345,7 +389,10 @@ var errNotSaved = errors.New("the card is full or can't be written")
 
 // Fetch downloads a page, saves it and notes its title.
 func (d *Docs) Fetch(ctx context.Context, p string) (string, error) {
-	b, _, err := d.get(ctx, rawURL+escapePath(p), "")
+	d.mu.Lock()
+	_, ru := docsURLs(d.tree.Ver)
+	d.mu.Unlock()
+	b, _, err := d.get(ctx, ru+escapePath(p), "")
 	d.setStatus(err)
 	if err != nil {
 		return "", err

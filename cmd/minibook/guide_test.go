@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -790,5 +791,56 @@ func TestHandleJumps(t *testing.T) {
 	handle(&l, ui.Event{Button: ui.Up, Pressed: true})
 	if l.Sel != 9 {
 		t.Errorf("Up: Sel %d, want 9", l.Sel)
+	}
+}
+
+// The docs follow the installed Onion: 4.2.3 reads versioned_docs/
+// version-4.2, 4.3.1 (not kept apart) the newest; with versions.json
+// unreadable the docs in use stay.
+func TestDocsVersion(t *testing.T) {
+	versions := `["4.2", "4.1"]`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/versions.json":
+			if versions == "" {
+				http.NotFound(w, r)
+				return
+			}
+			w.Write([]byte(versions))
+		case "/tree", "/v4.2/tree":
+			dir := strings.TrimSuffix(r.URL.Path, "tree")
+			json.NewEncoder(w).Encode(map[string]any{"tree": []map[string]string{{"path": "index.md", "type": "blob", "sha": "sha" + dir}}})
+		case "/raw/index.md":
+			w.Write([]byte("# Newest\n"))
+		case "/v4.2/raw/index.md":
+			w.Write([]byte("# Onion 4.2\n"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	vfile := filepath.Join(t.TempDir(), "version.txt")
+	old := []string{treeURL, rawURL, versionsURL, verTreeURL, verRawURL, onionVersion}
+	treeURL, rawURL, versionsURL = srv.URL+"/tree", srv.URL+"/raw/", srv.URL+"/versions.json"
+	verTreeURL, verRawURL, onionVersion = srv.URL+"/v%s/tree", srv.URL+"/v%s/raw/", vfile
+	defer func() {
+		treeURL, rawURL, versionsURL, verTreeURL, verRawURL, onionVersion = old[0], old[1], old[2], old[3], old[4], old[5]
+	}()
+	ctx := context.Background()
+	d := NewDocs(t.TempDir(), srv.Client())
+	for _, tc := range []struct{ installed, versions, want string }{
+		{"4.2.3", `["4.2", "4.1"]`, "# Onion 4.2"},
+		{"4.2.3", "", "# Onion 4.2"}, // versions.json unreadable: kept
+		{"4.3.1-1", `["4.2", "4.1"]`, "# Newest"},
+		{"", `["4.2"]`, "# Newest"}, // unknown version
+	} {
+		os.WriteFile(vfile, []byte(tc.installed+"\n"), 0o644)
+		versions = tc.versions
+		if err := d.RefreshTree(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if body, err := d.Get(ctx, "index.md"); err != nil || strings.TrimSpace(body) != tc.want {
+			t.Errorf("Onion %q: %q %v", tc.installed, body, err)
+		}
 	}
 }
