@@ -10,4 +10,7 @@ ld="-s -w -X github.com/zakijss/minideck/version.stamp=minideck-version=$VERSION
 for c in minibook; do
     go build -trimpath -ldflags "$ld" -o "dist/$c" "./cmd/$c"
 done
+# The docs as they are today, packaged so the first open works without
+# Wi-Fi (needs GitHub; run for this computer, not the device)
+GOOS= GOARCH= GOARM= go run -trimpath ./cmd/minibook -snapshot dist/docs.json.gz
 ls -l dist

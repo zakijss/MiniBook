@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
@@ -625,6 +627,110 @@ func (d *Docs) Prefetch(paths []string) {
 		wg.Wait()
 		d.SaveMeta()
 	}()
+}
+
+// ---- snapshot ----
+
+// Snapshot is the docs as packaged with the app (docs.json.gz in the app
+// folder), for a first open without GitHub.
+type Snapshot struct {
+	Tree  Tree              `json:"tree"`
+	Pages map[string]string `json:"pages"`
+}
+
+// snapshotFile is the snapshot's name in the app folder.
+const snapshotFile = "docs.json.gz"
+
+// WriteSnapshot packs the file list and every page, all of which must be
+// saved and current (DownloadAll first), into the gzipped file p.
+func (d *Docs) WriteSnapshot(p string) error {
+	d.mu.Lock()
+	t := d.tree
+	d.mu.Unlock()
+	t.ETag = "" // the first refresh on the device gets the whole list
+	snap := Snapshot{Tree: t, Pages: map[string]string{}}
+	for _, e := range t.Entries {
+		body, fresh, ok := d.Cached(e.Path)
+		if !ok || !fresh {
+			return fmt.Errorf("%s isn't saved", e.Path)
+		}
+		snap.Pages[e.Path] = body
+	}
+	var buf bytes.Buffer
+	zw, _ := gzip.NewWriterLevel(&buf, gzip.BestCompression)
+	if err := json.NewEncoder(zw).Encode(snap); err != nil {
+		return err
+	}
+	if err := zw.Close(); err != nil {
+		return err
+	}
+	return atomicfile.Write(p, buf.Bytes(), 0644)
+}
+
+// LoadSnapshot saves the packaged docs on the card as if they had been
+// downloaded, for when GitHub can't be reached on the first open. Pages
+// that changed since are downloaded again once GitHub can be reached.
+func (d *Docs) LoadSnapshot() error {
+	f, err := os.Open(filepath.Join(d.dir, snapshotFile))
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	zr, err := gzip.NewReader(f)
+	if err != nil {
+		return err
+	}
+	var snap Snapshot
+	if err := json.NewDecoder(io.LimitReader(zr, 32<<20)).Decode(&snap); err != nil {
+		return err
+	}
+	if len(snap.Tree.Entries) == 0 {
+		return errors.New("the packaged docs are empty")
+	}
+	snap.Tree.ETag = ""
+	d.mu.Lock()
+	d.tree = snap.Tree
+	d.rebuild()
+	t := d.tree
+	d.mu.Unlock()
+	for _, e := range snap.Tree.Entries {
+		body, ok := snap.Pages[e.Path]
+		if !ok {
+			continue
+		}
+		data := []byte(e.SHA + "\n" + body)
+		d.cache.Put(cacheKey(e.Path), data)
+		if got, ok := d.cache.Get(cacheKey(e.Path)); ok && string(got) == string(data) { // see Fetch
+			d.learn(e.Path, body, e.SHA)
+		}
+	}
+	if err := writeJSON(filepath.Join(d.dir, "tree.json"), t); err != nil {
+		log.Printf("save file list: %v", err)
+	}
+	d.SaveMeta()
+	d.changed()
+	return nil
+}
+
+// makeSnapshot downloads the newest docs into a temporary folder and packs
+// them into p (minibook -snapshot FILE, run by scripts/package.sh).
+func makeSnapshot(p string) error {
+	tmp, err := os.MkdirTemp("", "minibook-snapshot")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(tmp)
+	d := NewDocs(tmp, &http.Client{Timeout: 30 * time.Second})
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	failed, err := d.DownloadAll(ctx, func(int, int) {})
+	if err != nil {
+		return err
+	}
+	if failed > 0 {
+		return fmt.Errorf("%d pages didn't download", failed)
+	}
+	return d.WriteSnapshot(p)
 }
 
 // ---- navigation ----

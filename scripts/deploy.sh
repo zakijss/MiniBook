@@ -15,3 +15,4 @@ put() { # local file, remote path
 }
 echo "deploying to $host:$dir"
 put dist/minibook "$dir/minibook"
+put dist/docs.json.gz "$dir/docs.json.gz"

@@ -677,7 +677,35 @@ func TestDocsOffline(t *testing.T) {
 		t.Errorf("search: %+v", hits)
 	}
 	d.SaveMeta()
+	fresh := t.TempDir() // a new install, with the docs packaged in its folder
+	if err := d.WriteSnapshot(filepath.Join(fresh, snapshotFile)); err != nil {
+		t.Fatal(err)
+	}
 	srv.Close()
+
+	// its first open can't reach GitHub: the packaged docs are used
+	d3 := NewDocs(fresh, client)
+	if err := d3.RefreshTree(ctx); err == nil || d3.HasTree() {
+		t.Fatalf("first open offline: %v", err)
+	}
+	if err := d3.LoadSnapshot(); err != nil || !d3.HasTree() {
+		t.Fatal(err)
+	}
+	if got := labels(d3.Nav()); got != "Introduction, FAQ, Guides" {
+		t.Errorf("packaged nav: %s", got)
+	}
+	if saved, total := d3.Saved(); saved != total || len(d3.Missing()) != 0 {
+		t.Errorf("packaged: saved %d/%d, missing %v", saved, total, d3.Missing())
+	}
+	if body, err := d3.Get(ctx, "08-guides/01-scraping.md"); err != nil || !strings.Contains(body, "# Scraping") {
+		t.Errorf("packaged read: %v %q", err, body)
+	}
+	if d4 := NewDocs(fresh, client); !d4.HasTree() { // and the next start has them as saved
+		t.Error("packaged docs not kept")
+	}
+	if err := NewDocs(t.TempDir(), client).LoadSnapshot(); err == nil {
+		t.Error("no snapshot: no error")
+	}
 
 	// a new start, with no network
 	d2 := NewDocs(dir, client)

@@ -9,6 +9,7 @@
 The [Onion OS documentation](https://github.com/OnionUI/Onion) on the Miyoo Mini Plus itself, readable without Wi-Fi. Part of [MiniDeck](https://github.com/zakijss/MiniDeck).
 
 - Every page you open is saved on the card; **Download all for offline** saves the rest.
+- The release carries a copy of the docs from the day it was built (about 90 KB), so the first open works without Wi-Fi; pages that changed since download again once GitHub can be reached.
 - Shows the docs for the installed Onion: an older release that the Onion docs keep apart (4.2, 4.1, 4.0) gets its own pages, any other gets the newest.
 - Remembers the page you were reading, your place on each page, and the pages you read lately.
 

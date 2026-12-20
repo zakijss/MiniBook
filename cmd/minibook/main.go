@@ -77,6 +77,12 @@ const appName = "MiniBook"
 func main() {
 	version.Flag("minibook")
 	version.Note("minibook")
+	if len(os.Args) == 3 && os.Args[1] == "-snapshot" { // at packaging, on the build machine
+		if err := makeSnapshot(os.Args[2]); err != nil {
+			log.Fatalf("snapshot: %v", err)
+		}
+		return
+	}
 	scr, err := ui.Open()
 	if err != nil {
 		log.Fatal(err)
@@ -97,6 +103,9 @@ func main() {
 		err := a.wait("MiniBook", "Getting the list of pages", func(ctx context.Context) error { return a.d.RefreshTree(ctx) })
 		if err == nil {
 			break
+		}
+		if !errors.Is(err, context.Canceled) && a.d.LoadSnapshot() == nil {
+			break // the docs packaged with the app, until GitHub can be reached
 		}
 		if errors.Is(err, context.Canceled) || !scr.Confirm(a.input, "Can't reach GitHub",
 			"MiniBook downloads the Onion docs the first time it opens. Connect to Wi-Fi and try again. ("+tnet.Explain(err).Error()+")", "Try again") {

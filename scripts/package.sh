@@ -19,7 +19,7 @@ trap 'rm -rf "$STAGE"' EXIT
 A="$STAGE/App/MiniBook"
 mkdir -p "$A/licenses"
 cp app/* "$A/"
-cp dist/minibook "$A/"
+cp dist/minibook dist/docs.json.gz "$A/"
 echo "$V" > "$A/version.txt"
 cp LICENSE "$A/licenses/minibook-LICENSE"
 cp licenses/* "$A/licenses/"
